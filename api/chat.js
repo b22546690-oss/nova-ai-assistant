@@ -1,4 +1,5 @@
-import { supabase, cors, getKey, getUser } from "./_lib/server.js";
+import { supabase, cors, getUser } from "./_lib/server.js";
+import { loadPublicModel, runProviderCompletion, writeUsage } from "./_lib/publicApi.js";
 
 const MAX_MESSAGE_CHARS = 12000;
 const MAX_HISTORY_ITEMS = 16;
@@ -12,21 +13,19 @@ export default async function handler(req, res) {
   try {
     const user = await getUser(req);
     if (!user) return res.status(401).json({ error: "Please sign in to use Nova AI." });
-
     const body = req.body || {};
     const message = typeof body.message === "string" ? body.message.trim() : "";
     if (!message) return res.status(400).json({ error: "Message is required." });
     if (message.length > MAX_MESSAGE_CHARS) return res.status(413).json({ error: "Message is too long." });
 
     const historyInput = Array.isArray(body.history) ? body.history.slice(-MAX_HISTORY_ITEMS) : [];
-    const history = historyInput
+    const messages = historyInput
       .filter(item => item && ["user", "assistant"].includes(item.role) && typeof item.content === "string")
-      .map(item => ({ role: item.role === "assistant" ? "model" : "user", parts: [{ text: item.content.slice(0, MAX_HISTORY_CHARS) }] }));
+      .map(item => ({ role: item.role === "assistant" ? "assistant" : "user", content: item.content.slice(0, MAX_HISTORY_CHARS) }));
+    messages.push({role:"user",content:message});
 
     const { data: allowed, error: limitError } = await supabase.rpc("consume_nova_rate_limit", {
-      p_user_id: user.id,
-      p_limit: 30,
-      p_window_seconds: 60
+      p_user_id: user.id, p_limit: 30, p_window_seconds: 60
     });
     if (limitError) {
       console.error("Rate-limit check failed:", limitError.message);
@@ -34,44 +33,27 @@ export default async function handler(req, res) {
     }
     if (!allowed) return res.status(429).json({ error: "You are sending messages too quickly. Please wait a minute." });
 
-    const { data: config, error: configError } = await supabase.from("ai_settings").select("value").eq("name", "chat_model").maybeSingle();
-    if (configError) throw configError;
-    const model = typeof config?.value === "string" && /^[a-zA-Z0-9._-]{1,100}$/.test(config.value)
-      ? config.value
-      : "gemini-2.5-flash";
-
-    const keys = await getKey();
-    if (!keys.length) return res.status(503).json({ error: "No active Gemini API keys are configured." });
-
-    const contents = [...history, { role: "user", parts: [{ text: message }] }];
-    let lastStatus = 502;
-    for (const key of keys) {
-      try {
-        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "x-goog-api-key": key.plain },
-          body: JSON.stringify({ contents, generationConfig: { temperature: 0.7, maxOutputTokens: 2048 } })
-        });
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          lastStatus = response.status;
-          await supabase.from("ai_api_keys").update({ last_error: `Gemini HTTP ${response.status}` }).eq("id", key.id);
-          if ([400, 401, 403, 404, 429, 500, 503].includes(response.status)) continue;
-          break;
-        }
-        const answer = payload.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
-        if (!answer) return res.status(502).json({ error: "The AI provider returned an empty response." });
-        await supabase.from("ai_api_keys").update({
-          last_used_at: new Date().toISOString(),
-          use_count: (key.use_count || 0) + 1,
-          last_error: null
-        }).eq("id", key.id);
-        return res.status(200).json({ text: answer, model });
-      } catch (error) {
-        console.error("Gemini provider request failed:", error.message);
-      }
+    let model;
+    if (typeof body.model === "string" && body.model) {
+      model = await loadPublicModel(body.model);
+    } else {
+      const {data,error} = await supabase.from("ai_models").select("slug,display_name,provider,provider_model_id,context_window")
+        .eq("active",true).eq("is_default",true).maybeSingle();
+      if (error) throw error;
+      model = data;
     }
-    return res.status(502).json({ error: lastStatus === 429 ? "AI provider quota reached. Please try again later." : "All configured AI providers are currently unavailable." });
+    if (!model) return res.status(400).json({error:"No active model is selected. Ask the administrator to enable a model."});
+
+    const started = Date.now();
+    try {
+      const result = await runProviderCompletion(model,messages,{temperature:0.7,max_tokens:2048});
+      await writeUsage({auth:{user_id:user.id,id:null},model,result,status:"success",latency:Date.now()-started});
+      return res.status(200).json({text:result.text,model:model.slug,usage:{input_tokens:result.input,output_tokens:result.output}});
+    } catch (providerError) {
+      await writeUsage({auth:{user_id:user.id,id:null},model,result:null,status:"error",latency:Date.now()-started});
+      console.error("Nova model request failed:",providerError.message);
+      return res.status(502).json({error:"The selected AI model is temporarily unavailable."});
+    }
   } catch (error) {
     console.error("Nova chat handler error:", error);
     return res.status(500).json({ error: "An unexpected server error occurred." });
