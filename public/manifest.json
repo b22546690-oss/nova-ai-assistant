@@ -1,0 +1,10 @@
+{
+  "name": "Nova Personal AI Assistant",
+  "short_name": "Nova AI",
+  "description": "Your personal AI assistant",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090d18",
+  "theme_color": "#090d18",
+  "icons": []
+}
