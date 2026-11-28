@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import {cors,supabase} from "../../_lib/server.js";
 import {authenticateDeveloperKey,loadPublicModel,runProviderCompletion,writeUsage} from "../../_lib/publicApi.js";
 
