@@ -15,7 +15,7 @@ export default function App() {
     const result=authMode==="login"?await supabase.auth.signInWithPassword({email,password}):await supabase.auth.signUp({email,password});
     setNotice(result.error?.message || (authMode==="login"?"Signed in.":"Check your email to confirm your account."));
   }
-  async function sendMessage(value=text){const prompt=value.trim();if(!prompt||busy)return;setText("");setMessages(m=>[...m,{role:"user",content:prompt}]);setBusy(true);
+  async function sendMessage(value=text){const prompt=value.trim();if(!prompt||busy)return;if(!session){setNotice("Please sign in before using Nova AI.");setPanel("account");return;}setText("");setMessages(m=>[...m,{role:"user",content:prompt}]);setBusy(true);
     try{const token=session?.access_token;const r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json",...(token?{Authorization:`Bearer ${token}`}:{})},body:JSON.stringify({message:prompt,history:messages.slice(-12).map(({role,content})=>({role,content}))})});
       const data=await r.json();if(!r.ok)throw new Error(data.error||"Request failed");setMessages(m=>[...m,{role:"assistant",content:data.text||"I couldn't produce a response."}]);
     }catch(e){setMessages(m=>[...m,{role:"assistant",content:`Sorry, something went wrong: ${e.message}`}]);}finally{setBusy(false);}
