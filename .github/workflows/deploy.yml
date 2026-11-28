@@ -1,18 +1,15 @@
-name: Deploy to Vercel
+name: Validate Nova build
 on:
   push:
     branches: [main]
   workflow_dispatch:
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: {node-version: 20}
-      - run: npm ci
+        with:
+          node-version: 22
+      - run: npm install
       - run: npm run build
-      # Configure VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID in GitHub Secrets
-      - run: npx vercel deploy --prod --yes --token=$VERCEL_TOKEN
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
