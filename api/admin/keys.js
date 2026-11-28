@@ -25,7 +25,8 @@ export default async function handler(req, res) {
   }
 
   if (req.method === "POST") {
-    const {label,apiKey,priority=100} = req.body || {};
+    const {label,apiKey,priority=100,provider="gemini"} = req.body || {};
+    if (!["gemini","openai","anthropic"].includes(provider)) return res.status(400).json({error:"Unsupported provider."});
     if (typeof apiKey !== "string" || apiKey.length < 10 || apiKey.length > 500) {
       return res.status(400).json({error:"A valid API key is required."});
     }
@@ -34,7 +35,7 @@ export default async function handler(req, res) {
     }
     try {
       const {data,error} = await supabase.from("ai_api_keys")
-        .insert({label:typeof label==="string" ? label.slice(0,80) : "Gemini key",encrypted_key:encrypt(apiKey),priority,active:true})
+        .insert({label:typeof label==="string" ? label.slice(0,80) : "Gemini key",encrypted_key:encrypt(apiKey),priority,provider,active:true})
         .select("id,label,active,priority").single();
       if (error) return res.status(500).json({error:"Unable to save API key."});
       return res.status(201).json({key:data});
