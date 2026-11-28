@@ -61,3 +61,11 @@ create policy "Users read own API usage" on public.api_usage for select to authe
 
 -- API key verification is performed server-side with a SHA-256 hash.
 -- The raw Nova API key is returned once at creation and is never stored.
+
+-- Starter catalogue entries are disabled until an administrator configures matching provider credentials.
+insert into public.ai_models(slug,display_name,provider,provider_model_id,description,context_window,active,is_default)
+values
+ ('gemini-2-5-flash','Gemini 2.5 Flash','gemini','gemini-2.5-flash','Fast general-purpose Gemini model',1048576,false,false),
+ ('gpt-4-1-mini','GPT-4.1 mini','openai','gpt-4.1-mini','Efficient OpenAI model for everyday tasks',1047576,false,false),
+ ('claude-sonnet-4','Claude Sonnet 4','anthropic','claude-sonnet-4-20250514','Anthropic reasoning and writing model',200000,false,false)
+on conflict (slug) do nothing;
