@@ -40,3 +40,21 @@ Apply the SQL migrations in `supabase/migrations` to the intended Supabase proje
 
 ## Current scope and limitations
 The current voice interface uses browser speech recognition and speech synthesis; it is not a Gemini Live streaming voice implementation. The PWA service worker is a minimal install foundation, not a complete offline application. Conversation persistence, streaming, file ingestion, and production-grade usage metering require further implementation and verification.
+
+
+## Multi-model and Developer API
+Nova includes provider adapters for Gemini, OpenAI and Anthropic. Administrators configure provider credentials and add/enable exact provider model IDs in Admin Console. The initial catalogue seeds example model IDs as disabled until credentials are configured.
+
+Customers can create and revoke Nova API keys in Developer Platform. Customer keys are shown once and stored as SHA-256 hashes. The OpenAI-compatible endpoints are:
+- `GET /api/v1/models`
+- `POST /api/v1/chat/completions`
+
+See [Developer API documentation](docs/developer-api.md) for cURL examples. Usage events are recorded for visibility. Billing, prepaid credits, streaming and customer plan enforcement are not yet implemented.
+
+## Database migrations
+Apply migrations in filename order:
+1. `supabase/migrations/0001_nova_core.sql`
+2. `supabase/migrations/0002_ai_rate_limits.sql`
+3. `supabase/migrations/0003_multi_model_api_platform.sql`
+
+Do not run these against production until the Supabase project and existing schema have been backed up and reviewed.
