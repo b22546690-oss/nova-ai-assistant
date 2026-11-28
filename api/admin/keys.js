@@ -18,7 +18,7 @@ export default async function handler(req, res) {
 
   if (req.method === "GET") {
     const {data,error} = await supabase.from("ai_api_keys")
-      .select("id,label,active,priority,use_count,last_used_at,last_error,created_at")
+      .select("id,label,provider,active,priority,use_count,last_used_at,last_error,created_at")
       .order("priority");
     if (error) return res.status(500).json({error:"Unable to load API key records."});
     return res.status(200).json({keys:data});
@@ -36,7 +36,7 @@ export default async function handler(req, res) {
     try {
       const {data,error} = await supabase.from("ai_api_keys")
         .insert({label:typeof label==="string" ? label.slice(0,80) : "Gemini key",encrypted_key:encrypt(apiKey),priority,provider,active:true})
-        .select("id,label,active,priority").single();
+        .select("id,label,provider,active,priority").single();
       if (error) return res.status(500).json({error:"Unable to save API key."});
       return res.status(201).json({key:data});
     } catch (error) {
