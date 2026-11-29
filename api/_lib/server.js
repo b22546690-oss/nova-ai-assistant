@@ -44,7 +44,8 @@ export async function getUser(req) {
 export async function getAdmin(req) {
   const user = await getUser(req);
   const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
-  return !!user && !!adminEmail && user.email?.toLowerCase() === adminEmail;
+  const provider = user?.app_metadata?.provider;
+  return !!user && !!adminEmail && user.email?.toLowerCase() === adminEmail && provider === "google";
 }
 
 export async function getKey() {
