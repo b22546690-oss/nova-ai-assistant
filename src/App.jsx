@@ -4,7 +4,9 @@ import {Activity,ArrowUpRight,BookOpen,Check,Code2,Copy,KeyRound,LayoutDashboard
 
 const nav=[["chat","AI Workspace",MessageSquare,"Workspace"],["models","Model Library",Sparkles,"Workspace"],["keys","API Keys",KeyRound,"Developers"],["usage","Usage & Analytics",Activity,"Developers"],["docs","API Documentation",BookOpen,"Developers"],["admin","Admin Console",Shield,"System"]];
 const starter=[{role:"assistant",content:"Hello! I’m Nova. Choose a model and ask me anything. Your workspace is ready."}];
-const siteUrl=(import.meta.env.VITE_SITE_URL||window.location.origin).replace(/\/$/,"");
+const PRODUCTION_SITE_URL="https://nova-ai-assistant-ochre.vercel.app";
+const runtimeSiteUrl=window.location.origin;
+const siteUrl=(import.meta.env.VITE_SITE_URL||((window.location.hostname==="localhost"||window.location.hostname==="127.0.0.1")?PRODUCTION_SITE_URL:runtimeSiteUrl)||PRODUCTION_SITE_URL).replace(/\/$/,"");
 
 export default function App(){
  const [session,setSession]=useState(null),[boot,setBoot]=useState(true),[view,setView]=useState("chat"),[mobile,setMobile]=useState(false);
